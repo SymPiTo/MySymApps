@@ -38,6 +38,16 @@
                 "caption" : "Stadt ID"
             },
             {
+                "type": "SelectVariable",
+                "name": "SunriseID",
+                "caption": "Variable Sonnenaufgang wählen."
+            },
+            {
+                "type": "SelectVariable",
+                "name": "SundownID",
+                "caption": "Variable Sonnenuntergang wählen."
+            },
+            {
                 "type": "List",
                 "name": "WetterDaten",
                 "caption": "Auswahl",

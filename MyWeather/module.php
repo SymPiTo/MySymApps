@@ -24,11 +24,6 @@ class MyWeather extends IPSModule
        use DebugHelper, ModuleHelper, BuffHelper;
 
     
-       
-      
-    
-       
-    
     # ___________________________________________________________________________ 
     #    Section: Internal Modul Functions
     #    Die folgenden Funktionen sind Standard Funktionen zur Modul Erstellung.
@@ -58,7 +53,8 @@ class MyWeather extends IPSModule
         $this->RegisterPropertyString("longitude", 8.6724335);  
         $this->RegisterPropertyString("Town_ID", '631232f26730c50009585472');  
         $this->RegisterPropertyString("WetterDaten", "[]");
-        
+        $this->RegisterPropertyInteger("SunriseID", 0);
+		$this->RegisterPropertyInteger("SundownID", 0);
         
         //Integer Variable anlegen
         //integer RegisterVariableInteger ( string $Ident, string $Name, string $Profil, integer $Position )
@@ -97,7 +93,8 @@ class MyWeather extends IPSModule
         $this->RegisterTimer("TimerGetWeather", 0, 'W_update($_IPS[\'TARGET\']);');
 
         
-
+        // Visualisierungstyp auf 1 setzen, da wir HTML anbieten möchten
+        $this->SetVisualizationType(1);
     }
 
  
@@ -137,6 +134,41 @@ class MyWeather extends IPSModule
         else{
            $this->SetTimerInterval("TimerGetWeather", 0); 
         }
+
+        //Referenzen Registrieren
+        $ids = [
+                    $this->GetIDForIdent('ID_WeekData'),
+                    $this->GetIDForIdent('ID_dayhData'),
+                    $this->ReadPropertyInteger('SunriseID'),
+                    $this->ReadPropertyInteger('SundownID'),	
+                ];
+        $refs = $this->GetReferenceList();
+            foreach($refs as $ref) {
+                $this->UnregisterReference($ref);
+            } 
+            foreach ($ids as $id) {
+                if ($id !== '') {
+                    $this->RegisterReference($id);
+                    }
+                }
+        
+                
+        // Aktualisiere registrierte Nachrichten
+        foreach ($this->GetMessageList() as $senderID => $messageIDs){
+            foreach ($messageIDs as $messageID){
+                        $this->UnregisterMessage($senderID, $messageID);
+            }
+        }
+        
+        
+        foreach ($ids as $VariableID)        {
+            $this->RegisterMessage(($VariableID), VM_UPDATE);
+        }
+
+
+        
+        // Visualisierungstyp auf 1 setzen, da wir HTML anbieten möchten
+        $this->SetVisualizationType(1);
     }
  
     #------------------------------------------------------------# 
@@ -149,6 +181,39 @@ class MyWeather extends IPSModule
             case IPS_KERNELSTARTED: // Nach dem IPS-Start
                 $this->KernelReady(); // Sagt alles.
                 break;
+            case VM_UPDATE:
+				# die benötigten Werte aus den JSON String extrahieren
+				$JSONString = GetValue($this->ReadPropertyInteger('WeekWeatherDataID'));
+				// JSON-String in ein PHP-Array umwandeln
+				$weekdata = json_decode($JSONString, true);
+				
+				foreach ($weekdata as $key => $data) {
+					$result['day'.$key] = substr($data['weekday'],0,2);
+					$result['temp'.$key] = intval($data['temperature']);
+					$result['humidity'.$key] = $data['humidity'];
+					$result['weathercode'.$key] = $data['weatherCode'];
+					$result['weathertext'.$key] = $data['weatherText'];
+				}
+				$JSONString = GetValue($this->ReadPropertyInteger('DayHWeatherDataID'));
+				$dayHdata = json_decode($JSONString, true);
+				foreach ($dayHdata as $key => $data) {
+					$result['tempnow'.$key] = $data['temperature'];
+				}
+				$this->SendDebug("Wert: ",$dayHdata,0);
+				$result['sunrise'] = date("H:i", GetValue($this->ReadPropertyInteger('SunriseID')));
+			 
+				$result['sundown'] = date("H:i",GetValue($this->ReadPropertyInteger('SundownID')));
+				# Teile der HTML-Darstellung den neuen Wert mit.
+				 
+                
+
+				# Diese Funktion schickt Daten an die Visualisierung via HTML-SDK. 
+				# Die Visualisierung muss zum Empfangen wiederum die Funktion handleMessage implementiert haben. 
+				# Diese Funktion wird dann mit Daten als Parameter aufgerufen.
+				$this->UpdateVisualizationValue(json_encode($result));
+				break;
+            default:
+                 break; 
         }
     }
 
@@ -168,22 +233,32 @@ class MyWeather extends IPSModule
     #------------------------------------------------------------#
     public function RequestAction($Ident, $Value) {
          switch($Ident) {
-            case "UpDown":
-                SetValue($this->GetIDForIdent($Ident), $Value);
-                if($this->getvalue($Ident)){
-                    $this->SetRolloDown();  
-                }
-                else{
-                    $this->SetRolloUp();
-                }
-                break;
              case "Mode":
-                $this->SetMode($Value);  
+                 
                 break;
             default:
                 throw new Exception("Invalid Ident");
         }
  
+    }
+
+    #------------------------------------------------------------# 
+    #    Function: GetVisualizationTile                          #
+    #        Initiale Darstellung einer Darstellung via HTML-SDK #
+    #                                                            #
+    #------------------------------------------------------------#    
+    public function GetVisualizationTile() {
+        // Füge ein Skript hinzu, um beim laden, analog zu Änderungen bei Laufzeit, die Werte zu setzen
+        // Obwohl die Rückgabe von GetFullUpdateMessage ja schon JSON-codiert ist wird dennoch ein weiteres mal json_encode ausgeführt
+        // Damit wird dem String Anführungszeichen hinzugefügt und eventuelle Anführungszeichen innerhalb werden korrekt escaped
+        $initialHandling = '<script>handleMessage(' . json_encode($this->GetFullUpdateMessage()) . ');</script>';
+
+        // Füge statisches HTML aus Datei hinzu
+        $module = file_get_contents(__DIR__ . '/module.html');
+
+        // Gebe alles zurück. 
+        // Wichtig: $initialHandling nach hinten, da die Funktion handleMessage ja erst im HTML definiert wird
+        return $module . $initialHandling;
     }
 
     #_________________________________________________________________________________________________________
@@ -511,4 +586,41 @@ public function getF($range){
     protected function KernelReady(){
         $this->ApplyChanges();
     }
+
+    #-----------------------------------------------------------------------------
+	# Function: GetFullUpdateMessage()                                                     
+	#...............................................................................
+	# Beschreibung : Generiere eine Nachricht, die alle Elemente in der HTML-Darstellung aktualisiert                             
+	#...............................................................................
+	# Parameters:                                                                   
+	#    string: Befehl    
+	#	 string: param                                                                                                                                         
+	#...............................................................................
+	# Returns :                                                                      
+	#------------------------------------------------------------------------------  
+	private Function GetFullUpdateMessage() {
+		$result = [];
+		
+			# die benötigten Werte aus den JSON String extrahieren
+			$JSONString = $this->getValue('ID_WeekData');
+			// JSON-String in ein PHP-Array umwandeln
+			$weekdata = json_decode($JSONString, true);
+			$this->SendDebug("Wert: ",$weekdata,0);
+			foreach ($weekdata as $key => $data) {
+				$result['day'.$key] = substr($data['weekday'],0,2);
+				$result['temp'.$key] = intval($data['temperature']);
+				$result['humidity'.$key] = $data['humidity'];
+				$result['weathercode'.$key] = $data['weatherCode'];
+				$result['weathertext'.$key] = substr($data['weatherText'],7);
+			}
+			$result['weathercode'] = $result['weathercode0'];
+			$JSONString = $this->GetValue('ID_dayhData');
+			$dayHdata = json_decode($JSONString, true);
+			foreach ($dayHdata as $key => $data) {
+				$result['tempnow'.$key] = $data['temperature'];
+			}
+			$result['sunrise'] = date("H:i", GetValue($this->ReadPropertyInteger('SunriseID')));
+			$result['sundown'] = date("H:i",GetValue($this->ReadPropertyInteger('SundownID')));
+		return json_encode($result);
+	}
 }

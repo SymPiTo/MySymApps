@@ -1,0 +1,20 @@
+API: r3P0rXIyX9Dk428bniUwIXMabgpSZ81g
+Latitude: 49.3987524
+longitude: 8.6724335
+Stadt ID: 631232f26730c50009585472
+
+cloudCover
+humidity
+moonPahse (1)
+rainIntensity
+sunriseTime(2)
+SunsetTime(2)
+temperatur
+temperaturApparent (1)
+temperatureMax(1)
+temperaturMin(1)
+uvindex
+weathercode
+weathercodeFullday(1)
+windgust
+windspeed

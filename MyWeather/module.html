@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html>
+
+	<head>
+		<meta charset="UTF-8">
+        <style>
+			/* Set a background color for the document's root element: */	
+		
+			body {
+				margin: 0;
+				/*background-color:rgb(15,130,100);*/
+                background-color:rgb(15,130,100);
+				box-sizing: border-box;
+			}
+			
+			.hidden {
+				display: none;
+			}
+			
+			.full-screen-div {
+				
+				width: 100%;
+				height: 100%;
+
+				overflow: hidden;
+				box-sizing: border-box;
+			}
+            .flex-container {
+                display: flex;
+                flex-direction: column;
+                margin-top: 15%;
+                margin-left: 4%;
+                margin-right: 4%;
+            }
+            .topContainer {
+                
+                
+                display: flex;
+                flex-direction: row;
+                justify-content: space-between;
+                 
+            }
+            .line {
+                width: 100%;
+                height: 3px;
+                background-color: green;
+            }
+            .botContainer {
+                 
+                 
+                display: flex;
+                flex-direction: row;
+                justify-content: space-evenly;
+                
+            }
+ 
+  
+            .botcol {
+                display: flex;
+                flex-direction: column; 
+                justify-content: center;
+                 
+                width:15%;
+                background-color: rgb(15,130,100); 
+                
+            }
+            .topcol {
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+            }
+            .topcolMid {
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
+            .tempnow {
+                color: white;
+                font-size: xxx-large;
+            }
+            .timesunl {
+                color: blue;
+                font-size: small; 
+                text-align: left;
+            }
+            .timesunr {
+                color: blue;
+                font-size: small; 
+                text-align: right;
+            }
+            .klima {
+                color: white;
+                font-size: normal;  
+            }
+
+            .tag {
+                padding-bottom: 10px;
+                text-align: center;
+            }
+
+            .icon {
+                padding-bottom: 15px;
+                display: block;
+                margin-left: auto;
+                margin-right: auto;
+                width: 50%;
+            }
+
+            .temp {
+                text-align: center;
+                 
+            }
+        </style>
+
+        <script>
+            /* Hier werden die Daten vom Modul verarbeitet. In unserem Falle verschicken wir ein Objekt mit Informationen, wie bestimmte Elemente angepasst werden sollen
+            Prinzipiell kann das Nachrichtenformat aber beliebig angepasst werden und kann an den Bedarf des Moduls angepasst werden */
+            function handleMessage(data) {
+                const decodedData = JSON.parse(data);
+                for (const parameter in decodedData) {
+                    // Die Anpassungen betreffen immer das Element mit der ID des Parameters, daher fragen wir das Element erst einmal ab
+                    const element = document.getElementById(parameter);
+                    // Abhängig vom Parameter werden allerdings verschiedene Werte angepasst
+                    if (element){
+                        switch (parameter) {
+                            case 'weathercode0':
+                            case 'weathercode1':
+                            case 'weathercode2':
+                            case 'weathercode3':
+                            case 'weathercode4':
+                            case 'weathercode5':
+                                if(decodedData[parameter] != ''){
+                                    element.src = '/user/images/wetter/'+decodedData[parameter]+'s.png';
+                                }
+                                break;
+                            case 'weathercode':
+                                if(decodedData[parameter] != ''){
+                                        element.src = '/user/images/wetter/'+decodedData[parameter]+'l.png';
+                                    }
+                                break;
+                            default:
+                                element.textContent = decodedData[parameter];
+                                break;
+                        }
+                    }
+                }
+            }
+        </script>
+	</head>
+
+	<body>
+		<div class="full-screen-div">
+            <div class="flex-container">
+                <div class="topContainer">
+                    <div class="topcol">
+                        <div class="klima">
+                            <span id="weathertext0"></span>
+                        </div>
+                        
+                        <div class="timesunl">
+                            <span id="sunrise"></span>
+                        </div>
+                    </div>
+                    <div class="topcolMid">
+                        <img id='weathercode' src="" alt="">
+                    </div>
+                    <div class="topcol">
+                        <div class= "tempnow">
+                            <span id="tempnow0"></span>
+                        </div>
+                        <div class= "timesunr">
+                            <span id="sundown"></span>
+                        </div>
+                    </div>
+
+                </div>
+                
+                <hr class="line"/>
+                
+                <div class="botContainer">
+                    
+                        <div class = "botcol">
+                            <div class = "tag">
+                                <span id="day0"></span>
+                            </div>
+                            
+                            <div class = "icon">
+                                <img id='weathercode0' src="" alt="">
+                            </div class = "temp">
+                            <div class = "temp">
+                                <span id="temp0"></span>
+                            </div>
+                        </div>
+                        <div class = "botcol">
+                            <div class = "tag">
+                                <span id="day1"></span>
+                            </div>
+                            
+                            <div class = "icon">
+                                <img id='weathercode1'  src="" alt="">
+                            </div>
+                            <div class = "temp">
+                                <span id="temp1"></span>
+                            </div>
+                        </div>
+                        <div class = "botcol">
+                            <div class= "tag">
+                                <span id="day2"></span>
+                            </div>
+                            
+                            <div class = "icon">
+                                <img id='weathercode2'  src="" alt="">
+                            </div>
+                            <div class = "temp">
+                                <span id="temp2"></span>
+                            </div>
+                        </div>
+                        <div class = "botcol">
+                            <div class = "tag">
+                                <span id="day3"></span>
+                            </div>
+                            
+                            <div class = "icon">
+                                <img id='weathercode3' src="" alt="">
+                            </div>
+                            <div class = "temp">
+                                <span id="temp3"></span>
+                            </div>
+                        </div>
+                        <div class = "botcol">
+                            <div class = "tag">
+                                <span id="day4"></span>
+                            </div>
+                            
+                            <div class = "icon">
+                                <img id='weathercode4' src="" alt="">
+                            </div>
+                            <div class = "temp">
+                                <span id="temp4"></span>
+                            </div>
+                        </div>
+                        <div class = "botcol">
+                            <div class = "tag">
+                                <span id="day5"></span>
+                            </div>
+                            
+                            <div class = "icon">
+                                <img id='weathercode5'  src="" alt="">
+                            </div>
+                            <div class = "temp">
+                                <span id="temp5"></span>
+                            </div>
+                        </div>
+                    </div>
+         
+                </div>
+            </div>
+		</div>
+    </body>	
+</html>
