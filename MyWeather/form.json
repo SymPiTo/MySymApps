@@ -48,6 +48,16 @@
                 "caption": "Variable Sonnenuntergang wählen."
             },
             {
+                "type": "SelectVariable",
+                "name": "AktTempID",
+                "caption": "Variable aktuelle Temperatur wählen."
+            },
+            {
+                "type": "SelectVariable",
+                "name": "AktHumidityID",
+                "caption": "Variable akteulle Feuchtigkeit wählen."
+            },
+            {
                 "type": "List",
                 "name": "WetterDaten",
                 "caption": "Auswahl",

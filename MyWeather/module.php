@@ -55,7 +55,8 @@ class MyWeather extends IPSModule
         $this->RegisterPropertyString("WetterDaten", "[]");
         $this->RegisterPropertyInteger("SunriseID", 0);
 		$this->RegisterPropertyInteger("SundownID", 0);
-        
+        $this->RegisterPropertyInteger("AktTempID", 0);
+        $this->RegisterPropertyInteger("AktHumidityID", 0);
         //Integer Variable anlegen
         //integer RegisterVariableInteger ( string $Ident, string $Name, string $Profil, integer $Position )
         //Aufruf dieser Variable mit $this->GetIDForIdent("IDENTNAME")
@@ -140,7 +141,9 @@ class MyWeather extends IPSModule
                     $this->GetIDForIdent('ID_WeekData'),
                     $this->GetIDForIdent('ID_dayhData'),
                     $this->ReadPropertyInteger('SunriseID'),
-                    $this->ReadPropertyInteger('SundownID'),	
+                    $this->ReadPropertyInteger('SundownID'),
+                    $this->ReadPropertyInteger('AktTempID'),
+                    $this->ReadPropertyInteger('AktHumidityID'),	
                 ];
         $refs = $this->GetReferenceList();
             foreach($refs as $ref) {
@@ -183,18 +186,19 @@ class MyWeather extends IPSModule
                 break;
             case VM_UPDATE:
 				# die benötigten Werte aus den JSON String extrahieren
-				$JSONString = GetValue($this->ReadPropertyInteger('WeekWeatherDataID'));
+				$JSONString = $this->GetValue('ID_WeekData');
 				// JSON-String in ein PHP-Array umwandeln
 				$weekdata = json_decode($JSONString, true);
 				
 				foreach ($weekdata as $key => $data) {
 					$result['day'.$key] = substr($data['weekday'],0,2);
-					$result['temp'.$key] = intval($data['temperature']);
+					$result['temp'.$key] = $data['temperature'];
 					$result['humidity'.$key] = $data['humidity'];
+				    $result['precip'.$key] = $data['rainIntensity'];
 					$result['weathercode'.$key] = $data['weatherCode'];
 					$result['weathertext'.$key] = $data['weatherText'];
 				}
-				$JSONString = GetValue($this->ReadPropertyInteger('DayHWeatherDataID'));
+				$JSONString = $this->GetValue('ID_dayhData');
 				$dayHdata = json_decode($JSONString, true);
 				foreach ($dayHdata as $key => $data) {
 					$result['tempnow'.$key] = $data['temperature'];
@@ -203,7 +207,9 @@ class MyWeather extends IPSModule
 				$result['sunrise'] = date("H:i", GetValue($this->ReadPropertyInteger('SunriseID')));
 			 
 				$result['sundown'] = date("H:i",GetValue($this->ReadPropertyInteger('SundownID')));
-				# Teile der HTML-Darstellung den neuen Wert mit.
+				
+                $result['akttemp'] = GetValue($this->ReadPropertyInteger('AktTempID')).'°C';
+                $result['akthumid'] = GetValue($this->ReadPropertyInteger('AktHumidityID'));
 				 
                 
 
@@ -386,17 +392,13 @@ public function getF($range){
 
             if (array_key_exists('temperature', $dayHdata[$i]['values'])) {
                 $zeit = $dayHdata[$i]['startTime'];
-
                 $tempday[$i]['time'] = substr($zeit,strpos($zeit,"T")+1,5) ;
-                $tempday[$i]['temperature'] = round($dayHdata[$i]['values']['temperature']).$apiData->units['temperature_unit'];
+                $tempday[$i]['temperature'] = $dayHdata[$i]['values']['temperature'].'°C';
             } else {
                 $tempday[$i]['time'] = '-';
                 $tempday[$i]['temperature'] = "-";
             }
-           
-
-
-        }    
+       }    
         $this->setvalue('ID_dayhData', json_encode($tempday));
 
 
@@ -410,13 +412,13 @@ public function getF($range){
        
 
         if (array_key_exists('temperatureApparent', $dayData[0]['values'])) {
-            $wetterNow[0]['temperatureApparent'] = round($dayData[0]['values']['temperatureApparent']);
+            $wetterNow[0]['temperatureApparent'] = $dayData[0]['values']['temperatureApparent'].$apiData->units['temperature_unit'];
         } else {
             $wetterNow[0]['temperatureApparent'] = "-";
         }
 
         if (array_key_exists('temperature', $dayData[0]['values'])) {
-            $wetterNow[0]['temperature'] = round($dayData[0]['values']['temperature']);
+            $wetterNow[0]['temperature'] = $dayData[0]['values']['temperature'].$apiData->units['temperature_unit'];
         } else {
             $wetterNow[0]['temperature'] = "-";
         }
@@ -590,7 +592,8 @@ public function getF($range){
     #-----------------------------------------------------------------------------
 	# Function: GetFullUpdateMessage()                                                     
 	#...............................................................................
-	# Beschreibung : Generiere eine Nachricht, die alle Elemente in der HTML-Darstellung aktualisiert                             
+	# Beschreibung : Generiere eine Nachricht, die alle Elemente in der HTML-Darstellung aktualisiert.
+    #          Diese Funktion wird in GetVisualizationTile aufgerufen, um die initialen Werte zu setzen.                          
 	#...............................................................................
 	# Parameters:                                                                   
 	#    string: Befehl    
@@ -608,19 +611,24 @@ public function getF($range){
 			$this->SendDebug("Wert: ",$weekdata,0);
 			foreach ($weekdata as $key => $data) {
 				$result['day'.$key] = substr($data['weekday'],0,2);
-				$result['temp'.$key] = intval($data['temperature']);
+				$result['temp'.$key] = $data['temperature'];
 				$result['humidity'.$key] = $data['humidity'];
+				$result['precip'.$key] = $data['rainIntensity'];
 				$result['weathercode'.$key] = $data['weatherCode'];
 				$result['weathertext'.$key] = substr($data['weatherText'],7);
 			}
 			$result['weathercode'] = $result['weathercode0'];
-			$JSONString = $this->GetValue('ID_dayhData');
+			
+            $JSONString = $this->GetValue('ID_dayhData');
 			$dayHdata = json_decode($JSONString, true);
 			foreach ($dayHdata as $key => $data) {
 				$result['tempnow'.$key] = $data['temperature'];
 			}
-			$result['sunrise'] = date("H:i", GetValue($this->ReadPropertyInteger('SunriseID')));
+			
+            $result['sunrise'] = date("H:i", GetValue($this->ReadPropertyInteger('SunriseID')));
 			$result['sundown'] = date("H:i",GetValue($this->ReadPropertyInteger('SundownID')));
+            $result['akttemp'] = GetValue($this->ReadPropertyInteger('AktTempID')).'°C';  
+            $result['akthumid'] = GetValue($this->ReadPropertyInteger('AktHumidityID'));  
 		return json_encode($result);
 	}
 }
