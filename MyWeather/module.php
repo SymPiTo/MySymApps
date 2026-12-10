@@ -16,8 +16,6 @@ require_once __DIR__.'/../libs/MyHelper.php';  // diverse Klassen
 require_once __DIR__.'/../libs/tomorrowIO.php';  // diverse Klassen
 
 
-
-
 class MyWeather extends IPSModule
 {
        //Traits verbinden
@@ -145,31 +143,50 @@ class MyWeather extends IPSModule
                     $this->ReadPropertyInteger('AktTempID'),
                     $this->ReadPropertyInteger('AktHumidityID'),	
                 ];
-        $refs = $this->GetReferenceList();
-            foreach($refs as $ref) {
-                $this->UnregisterReference($ref);
-            } 
-            foreach ($ids as $id) {
-                if ($id !== '') {
-                    $this->RegisterReference($id);
-                    }
-                }
+ 
+        // IPS_LogMessage("MyWeather", "IDs: " . print_r($ids, true));
+
+        // Welche Message soll überwacht werden? 
+        $message = VM_UPDATE; //  Variablen-Update
+
+        // Alle aktuell registrierten Messages dieser Instanz holen 
+        $registered = $this->GetMessageList();
+        $this->SendDebug("Registered Messages", "aktuell registrierte Meldungen: " . json_encode($registered), 0);
+
+
         
-                
-        // Aktualisiere registrierte Nachrichten
-        foreach ($this->GetMessageList() as $senderID => $messageIDs){
-            foreach ($messageIDs as $messageID){
-                        $this->UnregisterMessage($senderID, $messageID);
+        // Überflüssige Registrierungen entfernen 
+        foreach ($registered as $id => $msgList) { 
+            // ID existiert nicht mehr ODER gehört nicht mehr zur Soll-Liste 
+            if ($id <= 0 || !in_array($id, $ids) || !IPS_VariableExists($id)) { 
+                foreach ($msgList as $msg) { 
+                    $this->UnregisterMessage($id, $msg); 
+                } 
+                $this->SendDebug("Cleanup", "Ungültige Registrierung entfernt: $id", 0); 
+            } 
+        } 
+
+        // Fehlende Registrierungen hinzufügen 
+        foreach ($ids as $id) { 
+            // Nur gültige IDs registrieren 
+            if ($id > 0 && IPS_VariableExists($id)) {
+                if (!isset($registered[$id]) || !in_array($message, $registered[$id])) { 
+                    $this->RegisterMessage($id, $message); 
+                } 
             }
         }
-        
-        
-        foreach ($ids as $VariableID)        {
-            $this->RegisterMessage(($VariableID), VM_UPDATE);
+
+        $regnow = $this->GetMessageList();
+        $this->SendDebug("Registered Messages", "registrierte Meldungen : " . json_encode($regnow), 0);
+  
+        if ($this->ReadPropertyBoolean("ID_active")) {
+            // Starte ein Update nach 1 Sekunde Verzögerung, 
+            // damit der Kernel Zeit zum Registrieren hat
+            $this->SetTimerInterval("TimerGetWeather", 3600000);
+            $this->update(); 
         }
+ 
 
-
-        
         // Visualisierungstyp auf 1 setzen, da wir HTML anbieten möchten
         $this->SetVisualizationType(1);
     }
@@ -179,50 +196,63 @@ class MyWeather extends IPSModule
     #  MessageSink() wird nur bei registrierten                  #
     #  NachrichtenIDs/SenderIDs-Kombinationen aufgerufen.        #
     #------------------------------------------------------------#    
-    public function MessageSink($TimeStamp, $SenderID, $Message, $Data) {
-        switch ($Message) {
-            case IPS_KERNELSTARTED: // Nach dem IPS-Start
-                $this->KernelReady(); // Sagt alles.
-                break;
-            case VM_UPDATE:
-				# die benötigten Werte aus den JSON String extrahieren
-				$JSONString = $this->GetValue('ID_WeekData');
-				// JSON-String in ein PHP-Array umwandeln
-				$weekdata = json_decode($JSONString, true);
-				
-				foreach ($weekdata as $key => $data) {
-					$result['day'.$key] = substr($data['weekday'],0,2);
-					$result['temp'.$key] = $data['temperature'];
-					$result['humidity'.$key] = $data['humidity'];
-				    $result['precip'.$key] = $data['rainIntensity'];
-					$result['weathercode'.$key] = $data['weatherCode'];
-					$result['weathertext'.$key] = $data['weatherText'];
-				}
-				$JSONString = $this->GetValue('ID_dayhData');
-				$dayHdata = json_decode($JSONString, true);
-				foreach ($dayHdata as $key => $data) {
-					$result['tempnow'.$key] = $data['temperature'];
-				}
-				$this->SendDebug("Wert: ",$dayHdata,0);
-				$result['sunrise'] = date("H:i", GetValue($this->ReadPropertyInteger('SunriseID')));
-			 
-				$result['sundown'] = date("H:i",GetValue($this->ReadPropertyInteger('SundownID')));
-				
-                $result['akttemp'] = GetValue($this->ReadPropertyInteger('AktTempID')).'°C';
-                $result['akthumid'] = GetValue($this->ReadPropertyInteger('AktHumidityID'));
-				 
-                
+ public function MessageSink($TimeStamp, $SenderID, $Message, $Data) {
+    switch ($Message) {
+        case IPS_KERNELSTARTED:
+            $this->KernelReady();
+            break;
 
-				# Diese Funktion schickt Daten an die Visualisierung via HTML-SDK. 
-				# Die Visualisierung muss zum Empfangen wiederum die Funktion handleMessage implementiert haben. 
-				# Diese Funktion wird dann mit Daten als Parameter aufgerufen.
-				$this->UpdateVisualizationValue(json_encode($result));
-				break;
-            default:
-                 break; 
-        }
+        case VM_UPDATE:
+            $result = [];
+
+            // 1. Sicherer Abruf von WeekData
+            // Wir prüfen, ob der Ident existiert, bevor wir GetValue nutzen
+            $idWeekData = @$this->GetIDForIdent('ID_WeekData');
+            $jsonWeek = ($idWeekData && IPS_VariableExists($idWeekData)) ? $this->GetValue('ID_WeekData') : "";
+            
+            $weekdata = ($jsonWeek != "") ? json_decode($jsonWeek, true) : [];
+
+            if (is_array($weekdata)) {
+                foreach ($weekdata as $key => $data) {
+                    $result['day'.$key] = isset($data['weekday']) ? substr($data['weekday'], 0, 2) : '-';
+                    $result['temp'.$key] = $data['temperature'] ?? '-';
+                    $result['humidity'.$key] = $data['humidity'] ?? '-';
+                    $result['precip'.$key] = $data['rainIntensity'] ?? '-';
+                    $result['weathercode'.$key] = $data['weatherCode'] ?? 0;
+                    $result['weathertext'.$key] = $data['weatherText'] ?? '-';
+                }
+            }
+
+            // 2. Sicherer Abruf von DayHData
+            $idDayH = @$this->GetIDForIdent('ID_dayhData');
+            $jsonDayH = ($idDayH && IPS_VariableExists($idDayH)) ? $this->GetValue('ID_dayhData') : "";
+            
+            $dayHdata = ($jsonDayH != "") ? json_decode($jsonDayH, true) : [];
+
+            if (is_array($dayHdata)) {
+                foreach ($dayHdata as $key => $data) {
+                    $result['tempnow'.$key] = $data['temperature'] ?? '-';
+                }
+            }
+
+            // 3. IDs aus den Properties prüfen
+            $sunRiseID = $this->ReadPropertyInteger('SunriseID');
+            $sunDownID = $this->ReadPropertyInteger('SundownID');
+            $tempID = $this->ReadPropertyInteger('AktTempID');
+            $humID = $this->ReadPropertyInteger('AktHumidityID');
+
+            $result['sunrise'] = ($sunRiseID > 0 && IPS_VariableExists($sunRiseID)) ? date("H:i", GetValue($sunRiseID)) : "--:--";
+            $result['sundown'] = ($sunDownID > 0 && IPS_VariableExists($sunDownID)) ? date("H:i", GetValue($sunDownID)) : "--:--";
+            $result['akttemp'] = ($tempID > 0 && IPS_VariableExists($tempID)) ? GetValue($tempID) . '°C' : "--°C";
+            $result['akthumid'] = ($humID > 0 && IPS_VariableExists($humID)) ? GetValue($humID) : "--";
+
+            $this->UpdateVisualizationValue(json_encode($result));
+            break;
+
+        default:
+            break; 
     }
-
+}
 
     #-------------------------------------------------------------#
     #    Function: Destroy                                        #
@@ -376,7 +406,17 @@ public function getF($range){
            
     }  
             
- 
+    /*-----------------------------------------------------------------------------
+    Function: update
+    ...............................................................................
+    Beschreibung
+    ...............................................................................
+    Parameters: 
+        
+    ...............................................................................
+    Returns:    
+        none
+    ------------------------------------------------------------------------------  */
     public function update(){
         $wetterNow = array();
         $wetterWeek = array();
@@ -412,13 +452,13 @@ public function getF($range){
        
 
         if (array_key_exists('temperatureApparent', $dayData[0]['values'])) {
-            $wetterNow[0]['temperatureApparent'] = $dayData[0]['values']['temperatureApparent'].$apiData->units['temperature_unit'];
+            $wetterNow[0]['temperatureApparent'] = round($dayData[0]['values']['temperatureApparent'],0).$apiData->units['temperature_unit'];
         } else {
             $wetterNow[0]['temperatureApparent'] = "-";
         }
 
         if (array_key_exists('temperature', $dayData[0]['values'])) {
-            $wetterNow[0]['temperature'] = $dayData[0]['values']['temperature'].$apiData->units['temperature_unit'];
+            $wetterNow[0]['temperature'] = round($dayData[0]['values']['temperature'],0).$apiData->units['temperature_unit'];
         } else {
             $wetterNow[0]['temperature'] = "-";
         }
@@ -499,13 +539,13 @@ public function getF($range){
             $wetterWeek[$i]['weekdayNo']  =  date("w", $zeit);
 
             if (array_key_exists('temperatureApparent', $weekData[$i]['values'])) {
-                $wetterWeek[$i]['temperatureApparent'] = $weekData[$i]['values']['temperatureApparent'].$apiData->units['temperature_unit'];
+                $wetterWeek[$i]['temperatureApparent'] = round($weekData[$i]['values']['temperatureApparent'],0).$apiData->units['temperature_unit'];
             } else {
                 $wetterWeek[$i]['temperatureApparent'] = "-";
             }
 
             if (array_key_exists('temperature', $weekData[$i]['values'])) {
-                $wetterWeek[$i]['temperature'] = $weekData[$i]['values']['temperature'].$apiData->units['temperature_unit'];
+                $wetterWeek[$i]['temperature'] = round($weekData[$i]['values']['temperature'],0).$apiData->units['temperature_unit'];
             } else {
                 $wetterWeek[$i]['temperature'] = "-";
             }

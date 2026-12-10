@@ -1,258 +1,439 @@
 <!DOCTYPE html>
-<html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wetter</title>
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #5eead4 0%, #14b8a6 52%, #0f766e 100%);
+      --panel-bg: transparent;
+      --panel-border: rgba(255, 255, 255, 0.35);
+      --col-bg: rgba(15, 23, 42, 0.24);
+      --sun-pill-bg: rgba(15, 23, 42, 0.24);
+      --text-main: #ffffff;
+      --text-soft: #ffffff;
+      --text-shadow: 0 1px 3px rgba(4, 47, 46, 0.72), 0 0 1px rgba(4, 47, 46, 0.65);
+      --divider: rgba(255, 255, 255, 0.35);
+      --empty-color: rgba(255, 255, 255, 0.65);
+      --sun-accent: #fde047;
+      --scale: 1;
+    }
 
-	<head>
-		<meta charset="UTF-8">
-        <style>
-			/* Set a background color for the document's root element: */	
-		
-			body {
-				margin: 0;
-				/*background-color:rgb(15,130,100);*/
-                background-color:rgb(15,130,100);
-				box-sizing: border-box;
-			}
-			
-			.hidden {
-				display: none;
-			}
-			
-			.full-screen-div {
-				
-				width: 100%;
-				height: 100%;
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-gradient: linear-gradient(135deg, #134e4a 0%, #0f766e 52%, #115e59 100%);
+        --panel-bg: transparent;
+        --panel-border: rgba(240, 253, 250, 0.28);
+        --col-bg: rgba(15, 23, 42, 0.32);
+        --sun-pill-bg: rgba(15, 23, 42, 0.32);
+        --text-main: #ffffff;
+        --text-soft: #f0fdfa;
+        --text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+        --divider: rgba(240, 253, 250, 0.25);
+        --empty-color: rgba(240, 253, 250, 0.55);
+        --sun-accent: #facc15;
+      }
+    }
 
-				overflow: hidden;
-				box-sizing: border-box;
-			}
-            .flex-container {
-                display: flex;
-                flex-direction: column;
-                margin-top: 15%;
-                margin-left: 4%;
-                margin-right: 4%;
-            }
-            .topContainer {
-                display: flex;
-                flex-direction: row;
-                justify-content: space-between;            
-            }
-            .line {
-                width: 100%;
-                height: 3px;
-                background-color: green;
-            }
-            .botContainer {
-                display: flex;
-                flex-direction: row;
-                justify-content: space-evenly;  
-            }
- 
-            .botcol {
-                display: flex;
-                flex-direction: column; 
-                justify-content: center; 
-                width:15%;
-                background-color: rgb(15,130,100);    
-            }
-            .topcol {
-                display: flex;
-                flex-direction: column;
-                justify-content: space-between;
-            }
-            .topcolMid {
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-            }
-            .tempnow {
-                color: white;
-                font-size: xxx-large;
-            }
-            .timesunl {
-                color: blue;
-                font-size: small; 
-                text-align: left;
-            }
-            .timesunr {
-                color: blue;
-                font-size: small; 
-                text-align: right;
-            }
-            .klima {
-                color: white;
-                font-size: normal;  
-                padding-bottom: 4px;
-            }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-            .tag {
-                padding-bottom: 10px;
-                text-align: center;
-            }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: hidden;
+      background: var(--bg-gradient);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text-main);
+    }
 
-            .icon {
-                padding-bottom: 15px;
-                display: block;
-                margin-left: auto;
-                margin-right: auto;
-                width: 50%;
-            }
+    .hidden {
+      display: none !important;
+    }
 
-            .temp {
-                text-align: center;
-                 
-            }
-        </style>
+    .full-screen-div {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-gradient);
+      padding-top: clamp(32px, calc(42px * var(--scale)), 54px);
+      padding-right: clamp(4px, calc(7px * var(--scale)), 12px);
+      padding-bottom: clamp(4px, calc(7px * var(--scale)), 12px);
+      padding-left: clamp(4px, calc(7px * var(--scale)), 12px);
+      display: flex;
+      overflow: hidden;
+    }
 
-        <script>
-            /* Hier werden die Daten vom Modul verarbeitet. In unserem Falle verschicken wir ein Objekt mit Informationen, wie bestimmte Elemente angepasst werden sollen
-            Prinzipiell kann das Nachrichtenformat aber beliebig angepasst werden und kann an den Bedarf des Moduls angepasst werden */
-            function handleMessage(data) {
-                const decodedData = JSON.parse(data);
-                for (const parameter in decodedData) {
-                    // Die Anpassungen betreffen immer das Element mit der ID des Parameters, daher fragen wir das Element erst einmal ab
-                    const element = document.getElementById(parameter);
-                    // Abhängig vom Parameter werden allerdings verschiedene Werte angepasst
-                    if (element){
-                        switch (parameter) {
-                            case 'weathercode0':
-                            case 'weathercode1':
-                            case 'weathercode2':
-                            case 'weathercode3':
-                            case 'weathercode4':
-                            case 'weathercode5':
-                                if(decodedData[parameter] != ''){
-                                    element.src = '/user/images/wetter/'+decodedData[parameter]+'s.png';
-                                }
-                                break;
-                            case 'weathercode':
-                                if(decodedData[parameter] != ''){
-                                        element.src = '/user/images/wetter/'+decodedData[parameter]+'l.png';
-                                    }
-                                break;
-                            default:
-                                element.textContent = decodedData[parameter];
-                                break;
-                        }
-                    }
+    .flex-container {
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: clamp(3px, calc(6px * var(--scale)), 10px);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: clamp(6px, calc(10px * var(--scale)), 14px);
+      padding: clamp(5px, calc(8px * var(--scale)), 12px) clamp(6px, calc(10px * var(--scale)), 14px);
+      overflow: hidden;
+    }
+
+    .topContainer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: clamp(4px, calc(8px * var(--scale)), 14px);
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .topcol {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: clamp(2px, calc(4px * var(--scale)), 7px);
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .topcol-right {
+      align-items: flex-end;
+      text-align: right;
+    }
+
+    .topcolMid {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 1 auto;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+    }
+
+    #weathercode {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: clamp(36px, calc(68px * var(--scale)), 96px);
+      object-fit: contain;
+      filter: drop-shadow(0 1px 3px rgba(4, 47, 46, 0.45));
+    }
+
+    .tempnow {
+      color: var(--text-main);
+      text-shadow: var(--text-shadow);
+      font-size: clamp(1.35rem, calc(2.75rem * var(--scale)), 3.6rem);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .klima {
+      color: var(--text-soft);
+      text-shadow: var(--text-shadow);
+      font-size: clamp(0.75rem, calc(1.05rem * var(--scale)), 1.25rem);
+      font-weight: 500;
+      line-height: 1.18;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sun-row {
+      display: flex;
+      align-items: center;
+      gap: clamp(4px, calc(7px * var(--scale)), 10px);
+      margin-top: 2px;
+      flex-wrap: nowrap;
+    }
+
+    .timesunl,
+    .timesunr {
+      display: inline-flex;
+      align-items: center;
+      gap: clamp(3px, calc(5px * var(--scale)), 7px);
+      padding: clamp(2px, calc(4px * var(--scale)), 6px) clamp(6px, calc(9px * var(--scale)), 12px);
+      border-radius: 999px;
+      background: var(--sun-pill-bg);
+      color: var(--text-soft);
+      text-shadow: var(--text-shadow);
+      font-size: clamp(0.7rem, calc(0.95rem * var(--scale)), 1.12rem);
+      font-weight: 600;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .sun-svg {
+      width: clamp(14px, calc(20px * var(--scale)), 26px);
+      height: clamp(14px, calc(20px * var(--scale)), 26px);
+      flex-shrink: 0;
+      color: var(--sun-accent);
+      filter: drop-shadow(0 1px 2px rgba(4, 47, 46, 0.45));
+    }
+
+    .line {
+      border: 0;
+      width: 100%;
+      height: 1px;
+      background-color: var(--divider);
+      flex-shrink: 0;
+    }
+
+    .botContainer {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: clamp(3px, calc(6px * var(--scale)), 10px);
+      align-items: stretch;
+      flex: 0 1 auto;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .botcol {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: clamp(2px, calc(4px * var(--scale)), 6px);
+      padding: clamp(4px, calc(6px * var(--scale)), 10px) clamp(3px, calc(5px * var(--scale)), 8px);
+      border-radius: clamp(5px, calc(8px * var(--scale)), 11px);
+      background: var(--col-bg);
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .tag {
+      font-size: clamp(0.7rem, calc(0.96rem * var(--scale)), 1.15rem);
+      font-weight: 600;
+      line-height: 1.15;
+      color: var(--text-soft);
+      text-shadow: var(--text-shadow);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+
+    .icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .icon img {
+      width: clamp(18px, calc(32px * var(--scale)), 44px);
+      height: clamp(18px, calc(32px * var(--scale)), 44px);
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 1px 2px rgba(4, 47, 46, 0.45));
+    }
+
+    .temp {
+      font-size: clamp(0.72rem, calc(1rem * var(--scale)), 1.2rem);
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text-main);
+      text-shadow: var(--text-shadow);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+
+    img[src=""] {
+      visibility: hidden;
+    }
+
+    span:empty::before {
+      content: "--";
+      color: var(--empty-color);
+    }
+
+    @keyframes slow-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes float-large {
+      0% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+      100% { transform: translateY(0px); }
+    }
+
+    .animate-spin {
+      animation: slow-spin 30s linear infinite;
+    }
+
+    .animate-float {
+      animation: float-large 4s ease-in-out infinite;
+    }
+  </style>
+
+  <script>
+    function updateScale() {
+      const el = document.querySelector(".flex-container") || document.documentElement;
+      const w = el.clientWidth || window.innerWidth || 340;
+      const h = el.clientHeight || window.innerHeight || 200;
+      const scale = Math.max(0.75, Math.min(1.85, Math.min(w / 300, h / 170)));
+      document.documentElement.style.setProperty("--scale", scale.toFixed(3));
+    }
+
+    if ("ResizeObserver" in window) {
+      const ro = new ResizeObserver(updateScale);
+      ro.observe(document.documentElement);
+    } else {
+      window.addEventListener("resize", updateScale);
+    }
+
+    function handleMessage(data) {
+      const decodedData = typeof data === "string" ? JSON.parse(data) : data;
+      for (const parameter in decodedData) {
+        const element = document.getElementById(parameter);
+        if (element) {
+          switch (parameter) {
+            case "weathercode0":
+            case "weathercode1":
+            case "weathercode2":
+            case "weathercode3":
+            case "weathercode4":
+            case "weathercode5":
+              if (decodedData[parameter] !== "") {
+                element.src = "/user/images/wetter/" + decodedData[parameter] + "s.png";
+                element.style.visibility = "visible";
+              } else {
+                element.removeAttribute("src");
+                element.style.visibility = "hidden";
+              }
+              break;
+            case "weathercode":
+              if (decodedData[parameter] !== "") {
+                const code = parseInt(decodedData[parameter], 10);
+                element.src = "/user/images/wetter/" + code + "l.png";
+                element.style.visibility = "visible";
+
+                element.classList.remove("animate-spin", "animate-float");
+                if (code === 1000) {
+                  element.classList.add("animate-spin");
+                } else if (code >= 1001) {
+                  element.classList.add("animate-float");
                 }
-            }
-        </script>
-	</head>
+              } else {
+                element.removeAttribute("src");
+                element.style.visibility = "hidden";
+              }
+              break;
+            default:
+              element.textContent = decodedData[parameter];
+              break;
+          }
+        }
+      }
+      updateScale();
+    }
 
-	<body>
-		<div class="full-screen-div">
-            <div class="flex-container">
-                <div class="topContainer">
-                    <div class="topcol">
-                        <div class="klima">
-                            <span id="weathertext0"></span>
-                        </div>
-                        <div class="klima"> 
-                            <span id="humidity0"></span> 
-                        </div> 
-                        <div class="klima"> 
-                            <span id="precip0"></span> 
-                        </div>
-                        <div class="timesunl">
-                            <span id="sunrise"></span>
-                            <img id='sunr' src="/user/images/wetter/sunrise.png" alt="">
-                        </div>
-                    </div>
-                    <div class="topcolMid">
-                        <img id='weathercode' src="" alt="">
-                    </div>
-                    <div class="topcol">
-                        <div class= "tempnow">
-                            <span id="akttemp"></span>
-                        </div>
-                        <div class= "timesunr">
-                            <span id="sundown"></span>
-                            <img id='sund' src="/user/images/wetter/sundown.png" alt="">
-                        </div>
-                    </div>
+    window.addEventListener("DOMContentLoaded", updateScale);
+    updateScale();
+  </script>
+</head>
 
-                </div>
-                
-                <hr class="line"/>
-                
-                <div class="botContainer">
-                        <div class = "botcol">
-                            <div class = "tag">
-                                <span id="day0"></span>
-                            </div>
-                            
-                            <div class = "icon">
-                                <img id='weathercode0' src="" alt="">
-                            </div class = "temp">
-                            <div class = "temp">
-                                <span id="temp0"></span>
-                            </div>
-                        </div>
-                        <div class = "botcol">
-                            <div class = "tag">
-                                <span id="day1"></span>
-                            </div>
-                            
-                            <div class = "icon">
-                                <img id='weathercode1'  src="" alt="">
-                            </div>
-                            <div class = "temp">
-                                <span id="temp1"></span>
-                            </div>
-                        </div>
-                        <div class = "botcol">
-                            <div class= "tag">
-                                <span id="day2"></span>
-                            </div>
-                            
-                            <div class = "icon">
-                                <img id='weathercode2'  src="" alt="">
-                            </div>
-                            <div class = "temp">
-                                <span id="temp2"></span>
-                            </div>
-                        </div>
-                        <div class = "botcol">
-                            <div class = "tag">
-                                <span id="day3"></span>
-                            </div>
-                            
-                            <div class = "icon">
-                                <img id='weathercode3' src="" alt="">
-                            </div>
-                            <div class = "temp">
-                                <span id="temp3"></span>
-                            </div>
-                        </div>
-                        <div class = "botcol">
-                            <div class = "tag">
-                                <span id="day4"></span>
-                            </div>
-                            
-                            <div class = "icon">
-                                <img id='weathercode4' src="" alt="">
-                            </div>
-                            <div class = "temp">
-                                <span id="temp4"></span>
-                            </div>
-                        </div>
-                        <div class = "botcol">
-                            <div class = "tag">
-                                <span id="day5"></span>
-                            </div>
-                            
-                            <div class = "icon">
-                                <img id='weathercode5'  src="" alt="">
-                            </div>
-                            <div class = "temp">
-                                <span id="temp5"></span>
-                            </div>
-                        </div>
-                    </div>
-         
-                </div>
+<body>
+  <div class="full-screen-div">
+    <div class="flex-container">
+      <div class="topContainer">
+        <div class="topcol">
+          <div class="klima"><span id="weathertext0"></span></div>
+          <div class="klima"><span id="humidity0"></span></div>
+          <div class="klima"><span id="precip0"></span></div>
+          <div class="sun-row">
+            <div class="timesunl" title="Sonnenaufgang">
+              <svg id="sunr" class="sun-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v3" />
+                <path d="M12 3l-2.5 2.5" />
+                <path d="M12 3l2.5 2.5" />
+                <path d="M6.5 16a5.5 5.5 0 0 1 11 0" />
+                <path d="M3 19h18" />
+              </svg>
+              <span id="sunrise"></span>
             </div>
-		</div>
-    </body>	
+            <div class="timesunr" title="Sonnenuntergang">
+              <svg id="sund" class="sun-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v3" />
+                <path d="M12 6l-2.5-2.5" />
+                <path d="M12 6l2.5-2.5" />
+                <path d="M6.5 16a5.5 5.5 0 0 1 11 0" />
+                <path d="M3 19h18" />
+              </svg>
+              <span id="sundown"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="topcolMid">
+          <img id="weathercode" src="" alt="" />
+        </div>
+
+        <div class="topcol topcol-right">
+          <div class="tempnow"><span id="akttemp"></span></div>
+        </div>
+      </div>
+
+      <hr class="line" />
+
+      <div class="botContainer">
+        <div class="botcol">
+          <div class="tag"><span id="day0"></span></div>
+          <div class="icon"><img id="weathercode0" src="" alt="" /></div>
+          <div class="temp"><span id="temp0"></span></div>
+        </div>
+        <div class="botcol">
+          <div class="tag"><span id="day1"></span></div>
+          <div class="icon"><img id="weathercode1" src="" alt="" /></div>
+          <div class="temp"><span id="temp1"></span></div>
+        </div>
+        <div class="botcol">
+          <div class="tag"><span id="day2"></span></div>
+          <div class="icon"><img id="weathercode2" src="" alt="" /></div>
+          <div class="temp"><span id="temp2"></span></div>
+        </div>
+        <div class="botcol">
+          <div class="tag"><span id="day3"></span></div>
+          <div class="icon"><img id="weathercode3" src="" alt="" /></div>
+          <div class="temp"><span id="temp3"></span></div>
+        </div>
+        <div class="botcol">
+          <div class="tag"><span id="day4"></span></div>
+          <div class="icon"><img id="weathercode4" src="" alt="" /></div>
+          <div class="temp"><span id="temp4"></span></div>
+        </div>
+        <div class="botcol">
+          <div class="tag"><span id="day5"></span></div>
+          <div class="icon"><img id="weathercode5" src="" alt="" /></div>
+          <div class="temp"><span id="temp5"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
 </html>
